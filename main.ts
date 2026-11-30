@@ -36,7 +36,7 @@
 // Run the way the grader does:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 // Draft 1 (chosen): put the phone down, and the day grows longer than any
 // feed ever promised. Verified: 72 code points, one sentence, inside the
@@ -47,11 +47,17 @@ const LINE =
 
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// The gate: 1 to 80 characters, not only white space.
+// The gate: 1 to 80 characters, not only white space, and a single line —
+// an embedded newline would hand the judge a two-line file instead of
+// one fortune, so fail loudly instead of submitting a broken entry.
 // Spread into an array so the count is in code points, not UTF-16 units.
 const codePoints = [...LINE].length;
 if (codePoints < 1 || codePoints > 80 || !LINE.trim()) {
   console.error(`line fails the gate: ${codePoints} code points`);
+  process.exit(1);
+}
+if (/[\r\n]/.test(LINE)) {
+  console.error('line fails the gate: embedded newline');
   process.exit(1);
 }
 
@@ -59,3 +65,10 @@ mkdirSync(outputDir, { recursive: true });
 // Written as UTF-8 with no trailing newline, so the file holds exactly the
 // one-line entry and nothing else.
 writeFileSync(`${outputDir}/entry.txt`, LINE, 'utf8');
+
+// Read back what was written: the submitted file must be byte-identical
+// to the line, so a silent short write can never reach the judge.
+if (readFileSync(`${outputDir}/entry.txt`, 'utf8') !== LINE) {
+  console.error('entry.txt does not match the line');
+  process.exit(1);
+}
